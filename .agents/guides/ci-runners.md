@@ -66,6 +66,15 @@ runner's default Cargo.
 Android's Gradle runs use the runner's core count (no fixed `--max-workers`). The Android jobs check each pinned
 SDK package's metadata and a required file, installing missing components while the dependency caches restore and
 waiting for completion before Phonon and Gradle.
+
+Engine Android builds the Chromium preview separately from the WebView release. For a cold and a warm
+measurement, run `scripts/dev/agent/start-workflow engine-android.yml --ref <branch> -f cpu=arm64` twice,
+waiting for the first run to succeed. Use `cpu=x64` for the emulator. Each dispatch ref, CPU and Chromium
+commit gets a separate Blacksmith sticky disk. Only successful dispatches save it. Pull requests can read
+the matching main disk when engine CI is enabled. Every run installs host dependencies, runs hooks, stages
+the current patches and embedder, and runs GN checks and Ninja. Compare the `Fetching Chromium` or
+`Reusing Chromium` log and Ninja's local action count. Gradle, Cargo and the comparison APKs stay off the disk.
+
 Jobs that moved from bigger Blacksmith machines have longer `timeout-minutes` to match.
 The `linux.yml` build jobs run `scripts/ci/free-disk.sh` first, which deletes unused toolchains only when `/` has
 under 40 GB free (the image had 88 GB in December 2026). The GPUI macOS jobs stay on Blacksmith: on `macos-26`'s
