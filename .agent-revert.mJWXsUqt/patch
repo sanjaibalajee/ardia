@@ -1,0 +1,29 @@
+diff --git a/crates/app/src/plugins/v3/host/fs.rs b/crates/app/src/plugins/v3/host/fs.rs
+index 661d40f6a9ec4ca127f9fc85937445e6c80f798c..9df9c0951927005824da54bcdb6290eda6409f20 100644
+--- a/crates/app/src/plugins/v3/host/fs.rs
++++ b/crates/app/src/plugins/v3/host/fs.rs
+@@ -631,8 +631,7 @@ mod tests {
+                 loop {
+                     let left = until.saturating_duration_since(std::time::Instant::now());
+                     let (changed, reported) = recv.recv_timeout(left).unwrap();
+-                    let late_write = (reported, kind) == ("modified", "removed");
+-                    if changed == path && !late_write {
++                    if changed == path {
+                         assert_eq!(reported, kind, "{path:?}");
+                         break;
+                     }
+@@ -646,12 +645,12 @@ mod tests {
+             let file = root.join("file");
+             std::fs::write(&file, "").unwrap();
+             expect(&file, "created");
++            std::fs::write(&file, "longer").unwrap();
++            expect(&file, "modified");
+             let replacement = dir.path().join("replacement");
+             std::fs::write(&replacement, "second").unwrap();
+             std::fs::rename(replacement, &file).unwrap();
+             expect(&file, "modified");
+-            std::fs::write(&file, "longer than the second").unwrap();
+-            expect(&file, "modified");
+             std::fs::remove_file(&file).unwrap();
+             expect(&file, "removed");
+             assert!(watcher.stop());
