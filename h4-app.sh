@@ -23,21 +23,26 @@ Write-Output "exe $exe"
 if(-not (Test-Path -LiteralPath $exe)){ Get-ChildItem -LiteralPath $App -Filter *.exe | Select-Object -ExpandProperty Name; exit 3 }
 $measured=0
 $env:ARDIA_DATA_DIR="$Out\data"; $env:H4_OUT="$Out\marks.txt"
+Get-Item (Join-Path $App 'ArdiaApp.dll') | ForEach-Object { Write-Output "ArdiaApp.dll $($_.Length)" }
+$variants=[ordered]@{ 'old'='shaders image libs'; 'shaders'='image libs'; 'libs'='shaders image'; 'image'='shaders libs'; 'all'='none' }
 for($i=1;$i -le $Count;$i++){
-  if($Cold){ Write-Output ([Cold]::Purge()); Start-Sleep -Milliseconds 500 }
-  $p=Start-Process $exe -ArgumentList '--no-onboarding' -PassThru -RedirectStandardError "$Out\err$i.log" -RedirectStandardOutput "$Out\out$i.log"
-  $end=(Get-Date).AddSeconds(60)
+  foreach($name in $variants.Keys){
+  $env:H4_OFF=$variants[$name]
+  if($Cold){ [Cold]::Purge() | Out-Null; Start-Sleep -Milliseconds 500 }
+  $p=Start-Process $exe -ArgumentList '--no-onboarding' -PassThru -RedirectStandardError "$Out\err.log" -RedirectStandardOutput "$Out\out.log"
+  $end=(Get-Date).AddSeconds(40)
   while((Get-Date) -lt $end -and -not $p.HasExited){
     if((Test-Path $env:H4_OUT) -and (Select-String -Path $env:H4_OUT -Pattern '^END' -Quiet)){break}; Start-Sleep -Milliseconds 200 }
-  Start-Sleep 3
-  & taskkill /T /F /PID $p.Id 2>&1 | Out-Null
   Start-Sleep 2
-  Write-Output "PROCESS $i"
-  if(Test-Path $env:H4_OUT){ Get-Content $env:H4_OUT; Remove-Item $env:H4_OUT; $measured++ } else { Write-Output "no marks"; Get-Content "$Out\err$i.log" -Tail 15 }
+  & taskkill /T /F /PID $p.Id 2>&1 | Out-Null
+  Start-Sleep 1
+  Write-Output "MODE $(if($Cold){'cold'}else{'warm'})_$name"
+  if(Test-Path $env:H4_OUT){ Get-Content $env:H4_OUT; Remove-Item $env:H4_OUT; $measured++ } else { Write-Output "no marks" }
+  }
 }
 Write-Output "measured $measured"
 if($measured -eq 0){ exit 4 }
 PS
 cp h4-cold.ps1 "$tmp/"
-echo "MODE warm"; pwsh -NoProfile -File "$tmp/launch.ps1" -App "$W\\app" -Out "$W" -Count 6
-echo "MODE cold"; pwsh -NoProfile -File "$tmp/launch.ps1" -App "$W\\app" -Out "$W" -Count "${1:-12}" -Cold 1
+pwsh -NoProfile -File "$tmp/launch.ps1" -App "$W\\app" -Out "$W" -Count 6
+pwsh -NoProfile -File "$tmp/launch.ps1" -App "$W\\app" -Out "$W" -Count "${1:-12}" -Cold 1
