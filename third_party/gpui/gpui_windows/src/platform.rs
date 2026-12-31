@@ -256,6 +256,7 @@ impl WindowsPlatform {
                 "this thread already runs an attached GPUI platform"
             ));
         }
+        gpui::h4::attached();
         let early_devices = Early::start(DirectXDevices::new);
         let platform = Self::new(false)?;
         *platform.early_devices.borrow_mut() = early_devices;

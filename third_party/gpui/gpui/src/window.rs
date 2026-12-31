@@ -3314,9 +3314,11 @@ impl Window {
             Rc::new(move || executor.now())
         })));
 
+        crate::h4::mark("15a_window_queries");
         platform_window
             .request_decorations(window_decorations.unwrap_or(WindowDecorations::Server));
         platform_window.set_background_appearance(window_background);
+        crate::h4::mark("15b_background_appearance");
 
         match window_bounds {
             WindowBounds::Fullscreen(_) => platform_window.toggle_fullscreen(),
@@ -3344,6 +3346,7 @@ impl Window {
             let (action_sender, action_receiver) =
                 async_channel::unbounded::<accesskit::ActionRequest>();
 
+            crate::h4::mark("15c_zoom");
             platform_window.a11y_init(crate::A11yCallbacks {
                 activation: {
                     let active_flag = a11y_active_flag.clone();
@@ -3391,6 +3394,7 @@ impl Window {
                 },
             });
 
+            crate::h4::mark("16_accessibility");
             // A11y can be activated at any time, and so we cannot compute a
             // correct `TreeUpdate` on-demand. When this happens, we return a
             // default empty `TreeUpdate`.

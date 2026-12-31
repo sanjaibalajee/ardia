@@ -404,3 +404,69 @@ pub struct GpuFrameFailures {
     pub count: u64,
     pub last: Option<String>,
 }
+
+#[allow(missing_docs)]
+pub mod h4 {
+    use std::{fmt::Write as _, io::Write as _, sync::Mutex, time::Instant};
+    static AT: Mutex<Option<(Instant, String)>> = Mutex::new(None);
+    static ATTACHED: Mutex<Option<Instant>> = Mutex::new(None);
+    static SUMS: Mutex<Vec<(&'static str, f64)>> = Mutex::new(Vec::new());
+    static BEFORE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    pub struct Scope(&'static str, Instant);
+    pub fn scope(name: &'static str) -> Scope { Scope(name, Instant::now()) }
+    impl Drop for Scope {
+        fn drop(&mut self) {
+            if std::thread::current().id() != *MAIN.get_or_init(|| std::thread::current().id()) { return }
+            let ms = self.1.elapsed().as_secs_f64() * 1e3;
+            let mut sums = SUMS.lock().unwrap();
+            match sums.iter_mut().find(|(name, _)| *name == self.0) {
+                Some((_, sum)) => *sum += ms,
+                None => sums.push((self.0, ms)),
+            }
+        }
+    }
+    static MAIN: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+    #[cfg(not(target_os = "windows"))]
+    fn modules() -> Vec<String> { Vec::new() }
+    #[cfg(target_os = "windows")]
+    fn modules() -> Vec<String> {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentProcess() -> isize;
+            fn K32EnumProcessModules(process: isize, modules: *mut isize, bytes: u32, needed: *mut u32) -> i32;
+            fn GetModuleFileNameW(module: isize, name: *mut u16, size: u32) -> u32;
+        }
+        let mut handles = vec![0isize; 2048];
+        let mut needed = 0u32;
+        unsafe { K32EnumProcessModules(GetCurrentProcess(), handles.as_mut_ptr(), (handles.len() * 8) as u32, &mut needed) };
+        handles.truncate(needed as usize / 8);
+        handles.into_iter().map(|module| {
+            let mut name = [0u16; 512];
+            let length = unsafe { GetModuleFileNameW(module, name.as_mut_ptr(), 512) } as usize;
+            String::from_utf16_lossy(&name[..length])
+        }).collect()
+    }
+    pub fn attached() { *ATTACHED.lock().unwrap() = Some(Instant::now()); }
+    pub fn begin() { let _ = MAIN.set(std::thread::current().id()); SUMS.lock().unwrap().clear(); *BEFORE.lock().unwrap() = modules(); *AT.lock().unwrap() = Some((Instant::now(), String::new())); }
+    pub fn mark(step: &str) {
+        let mut at = AT.lock().unwrap();
+        if let Some((last, text)) = at.as_mut() {
+            let _ = writeln!(text, "MARK {step} {:.2}", last.elapsed().as_secs_f64() * 1e3);
+            *last = Instant::now();
+        }
+    }
+    pub fn end() {
+        let Some((_, mut text)) = AT.lock().unwrap().take() else { return };
+        let before = std::mem::take(&mut *BEFORE.lock().unwrap());
+        for (name, ms) in SUMS.lock().unwrap().iter() { let _ = writeln!(text, "MARK {name} {ms:.2}"); }
+        for module in modules().iter().filter(|module| !before.contains(module)) {
+            let size = std::fs::metadata(module).map_or(0, |file| file.len() / 1024);
+            let _ = writeln!(text, "LOADED {size} {module}");
+        }
+        let since = ATTACHED.lock().unwrap().map_or(0., |at| at.elapsed().as_secs_f64() * 1e3);
+        let Some(path) = std::env::var_os("H4_OUT") else { return eprint!("{text}") };
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = write!(file, "WINDOW app\n{text}MARK 99_since_attach {since:.2}\nEND\n");
+        }
+    }
+}

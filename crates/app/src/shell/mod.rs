@@ -370,6 +370,7 @@ impl Shell {
             from_link: crate::little_handoff::opened_by_link(&window),
         };
         let ui: Arc<dyn UiHost> = self.coordinator.clone();
+        gpui::h4::begin();
         let opening = profile::window_opening(match kind {
             WindowKind::LittleArdia => profile::FrameSlot::Little,
             _ => profile::FrameSlot::Main,
@@ -379,6 +380,8 @@ impl Shell {
             _ => ui::open_browser_window(ui, target.clone(), cx),
         };
         opening.opened(opened.as_ref().map_or(0, |h| h.window_id().as_u64()));
+        gpui::h4::mark("21_after_first_frame");
+        gpui::h4::end();
         let handle = match opened {
             Ok(handle) => handle,
             Err(problem) => {
