@@ -153,8 +153,10 @@ impl WindowsWindowState {
         };
         let border_offset = WindowBorderOffset::default();
         let restore_from_minimized = None;
+        gpui::h4::mark("02_create_hwnd");
         let renderer = DirectXRenderer::new(hwnd, directx_devices, disable_direct_composition)
             .context("Creating DirectX renderer")?;
+        gpui::h4::mark("09_direct_composition");
         let callbacks = Callbacks::default();
         let input_handler = None;
         let pending_surrogate = None;
@@ -169,6 +171,7 @@ impl WindowsWindowState {
         let direct_manipulation =
             DirectManipulationHandler::new(hwnd, scale_factor, Arc::clone(&fast_frame_request))
                 .context("initializing Direct Manipulation")?;
+        gpui::h4::mark("10_direct_manipulation");
 
         Ok(Self {
             origin: Cell::new(origin),
@@ -602,6 +605,7 @@ impl WindowsWindow {
             parent_hwnd: setup.parent,
             rect: fast_rect,
         };
+        gpui::h4::mark("01_class_display_appearance");
         let _creating = unsafe { crate::fast::creation::Creating::from(&raw mut context) };
         let creation_result = unsafe {
             CreateWindowExW(
@@ -627,7 +631,9 @@ impl WindowsWindow {
         setup.window = Some(hwnd);
         let this = this.unwrap();
 
+        gpui::h4::mark("11_create_window_rest");
         register_drag_drop(&this)?;
+        gpui::h4::mark("12_register_drag_drop");
         set_non_rude_hwnd(hwnd, true);
         configure_dwm_dark_mode(hwnd, appearance, crate::window_frame::windows_build());
         if this.extends_frame {
@@ -637,6 +643,7 @@ impl WindowsWindow {
         this.state.border_offset.update(hwnd)?;
         let placement =
             retrieve_window_placement(hwnd, display, params.bounds, &this.state.border_offset)?;
+        gpui::h4::mark("13_dwm_frame");
         if params.icon.is_some() {
             this.state.window_icon.show(hwnd, params.icon);
         }
@@ -657,6 +664,7 @@ impl WindowsWindow {
             }));
         }
 
+        gpui::h4::mark("14_show");
         setup.finish();
         Ok(Self(this))
     }

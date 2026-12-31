@@ -261,19 +261,25 @@ impl DirectXRenderer {
 
         let devices = DirectXRendererDevices::new(directx_devices, disable_direct_composition)
             .context("Creating DirectX devices")?;
+        gpui::h4::mark("03_devices");
         let atlas = Arc::new(DirectXAtlas::new(&devices.device, &devices.device_context));
         crate::fast::atlas_pool::connect(&directx_devices.fast_idle_flush, &atlas);
         crate::fast::dynamic_textures::init(&devices.device, &devices.device_context);
 
+        gpui::h4::mark("04_atlas");
         let resources = DirectXResources::new(&devices, 1, 1, hwnd, disable_direct_composition)
             .context("Creating DirectX resources")?;
+        gpui::h4::mark("05_swap_chain");
         let globals = DirectXGlobalElements::new(&devices.device)
             .context("Creating DirectX global elements")?;
+        gpui::h4::mark("06_globals");
         let pipelines = DirectXRenderPipelines::new(&devices.device)
             .context("Creating DirectX render pipelines")?;
+        gpui::h4::mark("07_pipelines");
         let fast_frame = crate::fast::frame::FrameState::for_adapter(&atlas, &devices.adapter);
         let fast_partial = crate::fast::partial::Partial::for_adapter(&devices.adapter);
 
+        gpui::h4::mark("08_adapter_info");
         let direct_composition = if disable_direct_composition {
             None
         } else {

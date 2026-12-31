@@ -404,3 +404,27 @@ pub struct GpuFrameFailures {
     pub count: u64,
     pub last: Option<String>,
 }
+
+#[allow(missing_docs)]
+pub mod h4 {
+    use std::{fmt::Write as _, io::Write as _, sync::Mutex, time::Instant};
+    static AT: Mutex<Option<(Instant, String)>> = Mutex::new(None);
+    static ATTACHED: Mutex<Option<Instant>> = Mutex::new(None);
+    pub fn attached() { *ATTACHED.lock().unwrap() = Some(Instant::now()); }
+    pub fn begin() { *AT.lock().unwrap() = Some((Instant::now(), String::new())); }
+    pub fn mark(step: &str) {
+        let mut at = AT.lock().unwrap();
+        if let Some((last, text)) = at.as_mut() {
+            let _ = writeln!(text, "MARK {step} {:.2}", last.elapsed().as_secs_f64() * 1e3);
+            *last = Instant::now();
+        }
+    }
+    pub fn end() {
+        let Some((_, text)) = AT.lock().unwrap().take() else { return };
+        let since = ATTACHED.lock().unwrap().map_or(0., |at| at.elapsed().as_secs_f64() * 1e3);
+        let Some(path) = std::env::var_os("H4_OUT") else { return eprint!("{text}") };
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+            let _ = write!(file, "WINDOW app\n{text}MARK 99_since_attach {since:.2}\nEND\n");
+        }
+    }
+}
