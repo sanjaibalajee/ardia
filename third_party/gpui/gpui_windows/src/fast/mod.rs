@@ -39,6 +39,7 @@ pub(crate) mod partial;
 pub(crate) mod pointer_exit;
 pub(crate) mod popup_host;
 pub(crate) mod rounded_clip;
+pub(crate) mod shared_pipelines;
 pub(crate) mod synthetic_italic;
 pub(crate) mod teardown;
 pub(crate) mod text_format_cache;
