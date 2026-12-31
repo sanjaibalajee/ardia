@@ -416,7 +416,7 @@ pub mod h4 {
     pub fn scope(name: &'static str) -> Scope { Scope(name, Instant::now()) }
     impl Drop for Scope {
         fn drop(&mut self) {
-            if std::thread::current().id() != *MAIN.get_or_init(|| std::thread::current().id()) { return }
+            if MAIN.get() != Some(&std::thread::current().id()) { return }
             let ms = self.1.elapsed().as_secs_f64() * 1e3;
             let mut sums = SUMS.lock().unwrap();
             match sums.iter_mut().find(|(name, _)| *name == self.0) {
@@ -446,6 +446,7 @@ pub mod h4 {
             String::from_utf16_lossy(&name[..length])
         }).collect()
     }
+    pub fn off(part: &str) -> bool { std::env::var("H4_OFF").is_ok_and(|off| off.contains(part)) }
     pub fn attached() { *ATTACHED.lock().unwrap() = Some(Instant::now()); }
     pub fn begin() { let _ = MAIN.set(std::thread::current().id()); SUMS.lock().unwrap().clear(); *BEFORE.lock().unwrap() = modules(); *AT.lock().unwrap() = Some((Instant::now(), String::new())); }
     pub fn mark(step: &str) {
