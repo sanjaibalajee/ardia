@@ -73,6 +73,7 @@ use std::{
 };
 
 mod backdrop;
+mod chrome_return;
 mod commit_request;
 mod composited_groups;
 mod deferred_presents;
@@ -769,6 +770,8 @@ pub(crate) struct MacWindowState {
     idle_park_task: Option<gpui::Task<()>>,
     present_mode: present_mode::PresentMode,
     link_detach_task: Option<gpui::Task<()>>,
+    chrome_return_task: Option<gpui::Task<()>>,
+    last_material_change: std::time::Instant,
     last_frame_at: std::time::Instant,
     first_frame: first_frame::FirstFrame,
     request_frame_callback: Option<Box<dyn FnMut(RequestFrameOptions)>>,
@@ -2095,6 +2098,8 @@ impl MacWindow {
                 idle_park_task: None,
                 present_mode: present_mode::PresentMode::default(),
                 link_detach_task: None,
+                chrome_return_task: None,
+                last_material_change: std::time::Instant::now(),
                 last_frame_at: std::time::Instant::now(),
                 first_frame: first_frame::FirstFrame::from_env(),
                 request_frame_callback: None,
@@ -2492,6 +2497,9 @@ impl MacWindow {
                 || native_view_layout.changes_composited_groups(&this)
                 || (link_callback && !supports_gesture_present));
         this.renderer.set_chrome_transaction(chrome_transaction);
+        if material_changes {
+            this.last_material_change = std::time::Instant::now();
+        }
         if this.in_commit_frame
             && !material_changes
             && presentation == first_frame::Presentation::Normal
@@ -2749,6 +2757,7 @@ impl MacWindow {
             drop(this);
             show_renewed_layer(&self.0);
             native_views::apply_layout(&self.0, native_view_layout);
+            chrome_return::schedule(&self.0);
             if needs_idle_park {
                 schedule_idle_park(&self.0);
             }
@@ -6950,6 +6959,8 @@ fn metal_frame(
     lock.in_frame_callback = true;
     lock.frame_drawable_discarded = false;
     lock.renderer.set_frame_drawable(Some(update.drawable()));
+    lock.renderer
+        .set_frame_displays_at(Some(update.targetPresentationTimestamp()));
     drop(lock);
     metal_frames.begin_frame();
     callback(RequestFrameOptions {
@@ -6963,6 +6974,7 @@ fn metal_frame(
     });
     let mut lock = window_state.lock();
     lock.in_frame_callback = false;
+    lock.renderer.set_frame_displays_at(None);
     let discarded = std::mem::take(&mut lock.frame_drawable_discarded);
     if !discarded && lock.deferred_presents.is_empty() {
         lock.flush_pending_traffic_light();
