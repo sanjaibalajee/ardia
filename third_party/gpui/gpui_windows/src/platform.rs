@@ -271,6 +271,11 @@ impl WindowsPlatform {
         self.inner.is_attached()
     }
 
+    #[cfg(test)]
+    pub(crate) fn finish_first_use(&self) {
+        drop(self.first_use.borrow_mut().take());
+    }
+
     pub fn new(headless: bool) -> Result<Self> {
         let power_subscription = power::Registration::subscribe();
         crate::fast::winrt_factory::keep_factories_loaded();

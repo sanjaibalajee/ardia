@@ -90,3 +90,53 @@ fn read_ahead(module: HMODULE) -> Result<()> {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::process::Command;
+
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+
+    use super::{FIRST_WINDOW_LIBRARIES, FirstUse, own_module, read_ahead};
+    use crate::WindowsPlatform;
+
+    const CHILD: &str = "GPUI_FIRST_USE_CHILD";
+
+    fn missing() -> Vec<String> {
+        FIRST_WINDOW_LIBRARIES
+            .iter()
+            .filter(|library| unsafe { GetModuleHandleW(**library) }.is_err())
+            .map(|library| unsafe { library.to_string() }.unwrap())
+            .collect()
+    }
+
+    #[test]
+    #[allow(clippy::disallowed_methods)]
+    fn an_attached_platform_loads_what_the_first_window_needs_on_another_thread() {
+        if std::env::var_os(CHILD).is_some() {
+            assert!(!missing().is_empty(), "nothing is loaded before the start");
+            let platform = WindowsPlatform::new_attached(|| {}).unwrap();
+            platform.finish_first_use();
+            assert_eq!(missing(), [""; 0], "the first window loads these itself");
+            return;
+        }
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "--nocapture"])
+            .arg("fast::first_use::tests::an_attached_platform_loads_what_the_first_window_needs_on_another_thread")
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    #[test]
+    fn this_program_can_be_read_ahead_while_it_runs() {
+        read_ahead(own_module().unwrap()).unwrap();
+        drop((FirstUse::start(), FirstUse::start()));
+    }
+}
