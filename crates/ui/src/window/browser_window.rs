@@ -400,6 +400,7 @@ impl BrowserWindowView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        gpui::h4::mark("17b_before_browser_view");
         crate::sidebar::tab_strip::forget_window(&window_id);
         crate::sidebar::strip_drag::note_window_visibility(&window_id, window.is_visible());
         let (applied_revision, state) = host.store().current();

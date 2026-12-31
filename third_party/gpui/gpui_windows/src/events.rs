@@ -296,7 +296,9 @@ impl WindowsWindowInner {
                 false
             };
 
+        gpui::h4::mark("14a_show_before_size");
         self.handle_size_change(new_size, scale_factor, true);
+        gpui::h4::mark("14b_show_resize_gpu");
         if restored {
             self.draw_window(handle, true);
         }
@@ -984,6 +986,7 @@ impl WindowsWindowInner {
     }
 
     fn handle_activate_msg(self: &Rc<Self>, wparam: WPARAM) -> Option<isize> {
+        gpui::h4::mark("14c_show_before_activate");
         let activated = wparam.loword() > 0;
         crate::fast::popup_host::activated(self, activated);
         if activated {
@@ -1497,9 +1500,11 @@ impl WindowsWindowInner {
         handle: HWND,
         wparam: WPARAM,
     ) -> Option<isize> {
+        gpui::h4::mark("14d_show_before_showwindow");
         self.report_visibility();
         if wparam.0 == 1 {
             self.draw_window(handle, false);
+            gpui::h4::mark("14e_show_draw");
         }
         None
     }

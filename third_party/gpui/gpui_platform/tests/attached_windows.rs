@@ -3,6 +3,9 @@ fn main() {}
 
 #[cfg(target_os = "windows")]
 fn main() {
+    if std::env::var_os("H4_PROBE").is_some() {
+        return windows_host::probe();
+    }
     windows_host::run();
     eprintln!("attached_windows: all checks passed");
 }
@@ -119,6 +122,62 @@ mod windows_host {
     const LEFT_BUTTON_HELD: usize = 1;
     const RIGHT_BUTTON_HELD: usize = 2;
     const OVERLAY: [f32; 4] = [100., 80., 100., 40.];
+
+    struct Words;
+
+    impl Render for Words {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .bg(gpui::rgb(0xf0f0f0))
+                .children((0..12).map(|row| {
+                    div()
+                        .m_1()
+                        .rounded_md()
+                        .shadow_md()
+                        .border_1()
+                        .bg(gpui::rgb(0xffffff))
+                        .child(format!("Sidebar row {row} with a page title"))
+                }))
+        }
+    }
+
+    pub fn probe() {
+        let platform: Rc<dyn Platform> =
+            Rc::new(WindowsPlatform::new_attached(|| {}).expect("a platform"));
+        std::thread::sleep(Duration::from_millis(300));
+        let app = gpui::Application::with_platform(platform).run_embedded(|cx| {
+            for window in ["first", "second", "third"] {
+                eprintln!("WINDOW {window}");
+                gpui::h4::begin();
+                let started = Instant::now();
+                cx.open_window(
+                    WindowOptions {
+                        window_bounds: Some(WindowBounds::Windowed(Bounds {
+                            origin: point(px(60.), px(60.)),
+                            size: size(px(1200.), px(800.)),
+                        })),
+                        ..Default::default()
+                    },
+                    |_, cx| cx.new(|_| Words),
+                )
+                .unwrap();
+                gpui::h4::end();
+                eprintln!("MARK total {:.2}", started.elapsed().as_secs_f64() * 1e3);
+            }
+        });
+        std::process::exit(i32::from(Rc::new(app).try_borrow_ok()));
+    }
+
+    trait Finished {
+        fn try_borrow_ok(&self) -> bool;
+    }
+
+    impl Finished for Rc<gpui::ApplicationHandle> {
+        fn try_borrow_ok(&self) -> bool {
+            false
+        }
+    }
 
     pub fn run() {
         std::thread::spawn(an_attached_application_runs_embedded)

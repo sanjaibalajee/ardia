@@ -2034,6 +2034,7 @@ impl App {
             let handle = WindowHandle::new(id);
             match Window::new(handle.into(), options, cx) {
                 Ok(mut window) => {
+                    crate::h4::mark("17_window_new_rest");
                     cx.window_update_stack.push(WindowUpdateEntry {
                         window_id: id,
                         bounds: window.last_window_bounds(),
@@ -2054,11 +2055,14 @@ impl App {
                     // this didn't cause any issues on non windows platforms as it seems we always won the race to on_request_frame
                     // on windows we quite frequently lose the race and return a window that has never rendered, which leads to a crash
                     // where DispatchTree::root_node_id asserts on empty nodes
+                    crate::h4::mark("18_root_view");
                     window.draw(cx);
+                    crate::h4::mark("19_first_layout_text");
                     if !deferred_appearance && !window.appearance_observers.is_empty() {
                         window.defer(cx, |window: &mut Window, cx| window.appearance_changed(cx));
                     }
                     window.present_first_frame(cx);
+                    crate::h4::mark("20_first_gpu_frame");
 
                     cx.window_handles.insert(id, window.handle);
                     cx.windows.get_mut(id).unwrap().replace(Box::new(window));

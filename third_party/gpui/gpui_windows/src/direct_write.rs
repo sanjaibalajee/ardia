@@ -148,6 +148,7 @@ impl PlatformTextSystem for DirectWriteTextSystem {
     }
 
     fn font_id(&self, font: &Font) -> Result<FontId> {
+        let _h4 = gpui::h4::scope("t_font_lookup");
         let lock = self.state.upgradable_read();
         if let Some(font_id) = lock.font_to_font_id.get(font) {
             Ok(*font_id)
@@ -178,6 +179,7 @@ impl PlatformTextSystem for DirectWriteTextSystem {
         &self,
         params: &RenderGlyphParams,
     ) -> anyhow::Result<Bounds<DevicePixels>> {
+        let _h4 = gpui::h4::scope("t_raster_bounds");
         self.font(params.font_id)
             .raster_bounds(&self.components, params)
     }
@@ -187,11 +189,13 @@ impl PlatformTextSystem for DirectWriteTextSystem {
         params: &RenderGlyphParams,
         raster_bounds: Bounds<DevicePixels>,
     ) -> anyhow::Result<(Size<DevicePixels>, Vec<u8>)> {
+        let _h4 = gpui::h4::scope("t_rasterize");
         self.font(params.font_id)
             .rasterize_glyph(&self.components, params, raster_bounds)
     }
 
     fn layout_line(&self, text: &str, font_size: Pixels, runs: &[FontRun]) -> LineLayout {
+        let _h4 = gpui::h4::scope("t_shape");
         text_format_cache::layout_line(self, text, font_size, runs)
     }
 
